@@ -31,3 +31,7 @@ jobs:
           name: Node.js Test Results
           path: .reports/junit.xml
           reporter: java-junit
+          # Must stay false: with the Actions Summary enabled, test-reporter
+          # never creates the named "Node.js Test Results" check run that
+          # the main branch ruleset requires.
+          use-actions-summary: 'false'
