@@ -1,4 +1,5 @@
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 
 let controllerHooks = null;
@@ -1429,6 +1430,15 @@ function resetPaint(scope, partPath) {
   restoredMinimizedScope.restoreApp();
   restoredMinimizedScope.$digest();
   assert.strictEqual(minimizedSessionStorage.getItem(minimizedStorageKey), null, 'Restoring the widget should clear persisted minimized state');
+
+  // The part camera must stay off in this mod: selectParts/showHighlightedParts frame the
+  // highlighted parts when cameraParts is nil, so every call has to pass an empty cameraParts set.
+  const luaSource = fs.readFileSync(path.join(__dirname, '../lua/ge/extensions/freeroam/vehiclePartsPainting.lua'), 'utf8');
+  assert(/selectParts\(selection, vehId, \{\}, \{ immediate = true \}\)/.test(luaSource), 'highlightPart should select parts with an empty cameraParts set so the part camera stays off');
+  assert(/showHighlightedParts\(vehId, \{\}, \{ immediate = true \}\)/.test(luaSource), 'showAllParts should show highlighted parts with an empty cameraParts set so the part camera stays off');
+  assert(!/selectParts\(selection, vehId\)/.test(luaSource), 'highlightPart must not call selectParts without cameraParts, which would frame the highlighted part');
+  assert(!/showHighlightedParts\(vehId\)/.test(luaSource), 'showAllParts must not call showHighlightedParts without cameraParts');
+  assert(!/selectParts\(\{\}, vehId\)/.test(luaSource), 'showAllParts fallback must not call selectParts without cameraParts');
 
   console.log('All vehicle parts painting tests passed.');
 })();

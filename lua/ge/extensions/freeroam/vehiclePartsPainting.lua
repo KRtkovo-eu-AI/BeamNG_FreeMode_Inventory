@@ -3825,9 +3825,10 @@ local function showAllParts(targetVehId)
     local partManager = extensions.core_vehicle_partmgmt
     if partManager then
       if type(partManager.showHighlightedParts) == 'function' then
-        partManager.showHighlightedParts(vehId)
+        -- Empty cameraParts keeps the part camera off; a nil one frames the highlighted parts.
+        partManager.showHighlightedParts(vehId, {}, { immediate = true })
       elseif type(partManager.selectParts) == 'function' then
-        partManager.selectParts({}, vehId)
+        partManager.selectParts({}, vehId, {}, { immediate = true })
       end
       if type(partManager.highlightParts) == 'function' then
         partManager.highlightParts(highlight or {}, vehId)
@@ -3852,7 +3853,9 @@ local function highlightPart(partPath)
   end
   if extensions.core_vehicle_partmgmt then
     if type(extensions.core_vehicle_partmgmt.selectParts) == 'function' then
-      extensions.core_vehicle_partmgmt.selectParts(selection, vehId)
+      -- Empty cameraParts: selectParts defaults a nil cameraParts to the highlighted parts, which
+      -- would let the part camera zoom onto them. Highlighting must never move the camera.
+      extensions.core_vehicle_partmgmt.selectParts(selection, vehId, {}, { immediate = true })
     elseif type(extensions.core_vehicle_partmgmt.highlightParts) == 'function' then
       extensions.core_vehicle_partmgmt.highlightParts(selection, vehId)
     end
