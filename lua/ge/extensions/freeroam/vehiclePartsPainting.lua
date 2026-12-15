@@ -4,6 +4,11 @@
 
 local M = {}
 
+M.dependencies = {
+  'core_vehicle_manager',
+  'core_vehicle_partmgmt',
+}
+
 local logTag = 'vehiclePartsPainting'
 
 local vehManager = extensions.core_vehicle_manager
@@ -35,6 +40,7 @@ local activeScreenshotPauseState = nil
 local screenshotPauseHandleCounter = 0
 
 local sanitizeColorPresetEntry
+local writeNativePartsCondition
 local previewImageExtensions = { '.png', '.jpg', '.jpeg', '.webp' }
 
 local configurationThumbnailSettings = {
@@ -2123,6 +2129,7 @@ local function saveCurrentUserConfig(configName)
           else
             log('I', logTag, string.format('Saved vehicle configuration "%s" via core_vehicle_partmgmt.%s', tostring(fileName), tostring(saveEntryPointName)))
           end
+          writeNativePartsCondition(vehId, vehData, fileName)
         else
           local errorMessage
           if not okSave then
@@ -2346,8 +2353,12 @@ end
 local function identifiersToLogString(identifiers)
   if type(identifiers) ~= 'table' or tableIsEmpty(identifiers) then return '[]' end
   local parts = {}
-  for i = 1, #identifiers do
+  local shownCount = math.min(3, #identifiers)
+  for i = 1, shownCount do
     parts[#parts + 1] = tostring(identifiers[i])
+  end
+  if #identifiers > shownCount then
+    parts[#parts + 1] = string.format('... (+%d more)', #identifiers - shownCount)
   end
   return '[' .. table.concat(parts, ', ') .. ']'
 end
@@ -3000,6 +3011,50 @@ local function syncStateWithConfig(vehId, vehData)
     storedPartPaintsByVeh[vehId] = nil
   else
     storedPartPaintsByVeh[vehId] = state
+  end
+end
+
+-- Also store the per-part paints in the game's native partsCondition format
+-- (visualState.paint.originalPaints, as used by career part conditions) inside
+-- the saved .pc, on top of customPartPaints which vanilla save preserves via deepcopy.
+writeNativePartsCondition = function(vehId, vehData, fileName)
+  if not vehId or not vehData or not vehData.config or not fileName then return end
+  if not vehData.vehicleDirectory or vehData.vehicleDirectory == '' then return end
+  if type(jsonReadFile) ~= 'function' or type(jsonWriteFile) ~= 'function' then return end
+
+  syncStateWithConfig(vehId, vehData)
+  local state = storedPartPaintsByVeh[vehId]
+  if not state or tableIsEmpty(state) then return end
+
+  local filePath = ensureTrailingSlash(vehData.vehicleDirectory) .. fileName
+  local ok, err = pcall(function()
+    local data = jsonReadFile(filePath)
+    if type(data) ~= 'table' then error('config file unreadable: ' .. tostring(filePath)) end
+
+    local partsCondition = {}
+    for partPath, entry in pairs(state) do
+      if entry and entry.paints and not tableIsEmpty(entry.paints) then
+        partsCondition[partPath] = {
+          odometer = 0,
+          integrityValue = 1,
+          visualValue = 1,
+          visualState = {
+            paint = {
+              odometer = 0,
+              visualValue = 1,
+              originalPaints = copyPaints(entry.paints),
+            },
+          },
+        }
+      end
+    end
+    if tableIsEmpty(partsCondition) then return end
+
+    data.partsCondition = partsCondition
+    jsonWriteFile(filePath, data, true)
+  end)
+  if not ok then
+    log('W', logTag, string.format('Unable to write native partsCondition into %s: %s', tostring(filePath), tostring(err)))
   end
 end
 

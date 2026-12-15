@@ -1,19 +1,19 @@
 angular.module('beamng.apps')
 .directive('vehiclePartsPainting', ['$injector', function ($injector) {
   function resolveBngApi() {
+    if (typeof window !== 'undefined' && window.bngApi) {
+      return window.bngApi;
+    }
+
     if ($injector) {
       try {
         const service = $injector.get('bngApi');
         if (service) { return service; }
       } catch (err) {
         if (typeof window !== 'undefined' && window.console && typeof window.console.warn === 'function') {
-          window.console.warn('VehiclePartsPainting: Angular bngApi service unavailable, falling back to global.', err);
+          window.console.warn('VehiclePartsPainting: Angular bngApi service unavailable and no global bngApi found.', err);
         }
       }
-    }
-
-    if (typeof window !== 'undefined' && window.bngApi) {
-      return window.bngApi;
     }
 
     if (typeof window !== 'undefined' && window.console && typeof window.console.error === 'function') {

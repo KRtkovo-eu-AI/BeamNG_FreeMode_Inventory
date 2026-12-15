@@ -1440,5 +1440,18 @@ function resetPaint(scope, partPath) {
   assert(!/showHighlightedParts\(vehId\)/.test(luaSource), 'showAllParts must not call showHighlightedParts without cameraParts');
   assert(!/selectParts\(\{\}, vehId\)/.test(luaSource), 'showAllParts fallback must not call selectParts without cameraParts');
 
+  // The GE extension must load with the mod itself (no UI app needed) so saved per-part paints
+  // reapply on spawn, and saves must carry the paints in the native partsCondition format too.
+  const modScriptSource = fs.readFileSync(path.join(__dirname, '../scripts/modScript.lua'), 'utf8');
+  assert(modScriptSource.indexOf("setExtensionUnloadMode('freeroam_vehiclePartsPainting', 'manual')") !== -1, 'modScript should keep the extension loaded with manual unload mode');
+  assert(modScriptSource.indexOf("extensions.load('freeroam_vehiclePartsPainting')") !== -1, 'modScript should load the GE extension when the mod mounts');
+  assert(/data\.partsCondition = partsCondition/.test(luaSource), 'Saved configs should also carry native partsCondition paint data');
+  assert(/originalPaints = copyPaints\(entry\.paints\)/.test(luaSource), 'Native partsCondition should store per-part paints as originalPaints');
+  assert(luaSource.indexOf("M.dependencies = {") !== -1, 'Extension should declare its core dependencies for early loading');
+
+  const appJsSource = fs.readFileSync(path.join(__dirname, '../ui/modules/apps/vehiclePartsPainting/app.js'), 'utf8');
+  assert(appJsSource.indexOf('window.bngApi') !== -1 && appJsSource.indexOf('window.bngApi') < appJsSource.indexOf("$injector.get('bngApi')"), 'resolveBngApi should prefer the global bngApi to avoid injector warnings');
+  assert(luaSource.indexOf('(+%d more)') !== -1, 'Identifier log summaries should be truncated');
+
   console.log('All vehicle parts painting tests passed.');
 })();
